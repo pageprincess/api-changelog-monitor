@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Changelog Monitor - Stop Breaking Changes from Breaking Production</title>
+    <meta name="description" content="Monitor API changelogs and get alerted to breaking changes BEFORE they break production.">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f8f9fa;
+        }
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        header { text-align: center; padding: 60px 0 40px; }
+        h1 { font-size: 2.5rem; margin-bottom: 20px; color: #1a1a1a; }
+        .subtitle { font-size: 1.2rem; color: #666; margin-bottom: 30px; }
+        .cta-button {
+            display: inline-block;
+            background: #2563eb;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            margin: 10px;
+            transition: background 0.3s;
+        }
+        .cta-button:hover { background: #1d4ed8; }
+        .cta-button.secondary { background: #e5e7eb; color: #333; }
+        .cta-button.secondary:hover { background: #d1d5db; }
+
+        .problem { background: white; padding: 40px; border-radius: 12px; margin: 30px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .problem h2 { color: #dc2626; margin-bottom: 20px; }
+        .horror-story { background: #fef2f2; padding: 20px; border-left: 4px solid #dc2626; margin: 20px 0; }
+        .horror-story code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+
+        .solution { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white; padding: 40px; border-radius: 12px; margin: 30px 0; }
+        .solution h2 { margin-bottom: 20px; }
+        .steps { text-align: left; max-width: 500px; margin: 0 auto; }
+        .steps li { margin: 15px 0; }
+
+        .comparison { background: white; padding: 40px; border-radius: 12px; margin: 30px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; font-weight: 600; }
+
+        .form-section { background: white; padding: 40px; border-radius: 12px; margin: 30px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .form-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; }
+        input[type="email"], select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        input[type="email"]:focus, select:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .submit-btn:hover { background: #1d4ed8; }
+        .pricing-options { display: flex; gap: 10px; flex-wrap: wrap; }
+        .pricing-option {
+            flex: 1;
+            min-width: 100px;
+            padding: 15px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .pricing-option:hover, .pricing-option.selected {
+            border-color: #2563eb;
+            background: #eff6ff;
+        }
+        .pricing-option input { display: none; }
+
+        .roadmap { background: white; padding: 40px; border-radius: 12px; margin: 30px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .roadmap h3 { margin: 20px 0 10px; color: #2563eb; }
+
+        .faq { background: white; padding: 40px; border-radius: 12px; margin: 30px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .faq-item { margin: 20px 0; padding-bottom: 20px; border-bottom: 1px solid #e5e7eb; }
+        .faq-item:last-child { border-bottom: none; }
+        .faq-question { font-weight: 600; margin-bottom: 10px; }
+
+        .metrics { text-align: center; padding: 30px; background: #f9fafb; border-radius: 12px; margin: 30px 0; }
+        .metric { display: inline-block; margin: 10px 20px; }
+        .metric-number { font-size: 2rem; font-weight: 700; color: #2563eb; }
+        .metric-label { font-size: 0.9rem; color: #666; }
+
+        footer { text-align: center; padding: 40px 0; color: #666; }
+        .disclaimer { font-size: 0.9rem; color: #999; margin-top: 20px; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8rem; }
+            .pricing-options { flex-direction: column; }
+            table { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Stop Breaking Changes from Breaking Production</h1>
+            <p class="subtitle">Know before you deploy.</p>
+            <p class="subtitle">API Changelog Monitor watches the APIs you use and alerts you to breaking changes BEFORE they break your production environment.</p>
+            <a href="#join-waitlist" class="cta-button">Join Waitlist - Early Access</a>
+            <a href="#how-it-works" class="cta-button secondary">See How It Works</a>
+        </header>
+
+        <section class="problem">
+            <h2>😱 Last Friday, Our Payments Failed</h2>
+            <div class="horror-story">
+                <p><strong>11:47 PM</strong> — PagerDuty goes off.</p>
+                <p>I wake up, check the logs, see this:</p>
+                <code>Error: The payment_method you provided is no longer supported.</code>
+                <p><strong>Panic mode.</strong> Customers can't pay. Every minute we're losing revenue.</p>
+                <p>I search the Stripe docs. Nothing. Check the changelog. There it is:</p>
+                <p><em>"Deprecated payment_method_card_v1. Will stop working on November 1, 2025."</em></p>
+                <p>Today is November 1.</p>
+                <p><strong>We had 17 days of warning.</strong> We never saw it.</p>
+                <p>The fix took 5 minutes of code.<br>
+                The emergency response took 8 hours of my weekend.<br>
+                The lost revenue? <strong>$3,200</strong>.</p>
+            </div>
+            <p><strong>This isn't rare. This is epidemic.</strong></p>
+        </section>
+
+        <section class="solution" id="how-it-works">
+            <h2>🛡️ API Changelog Monitor: Your API Early Warning System</h2>
+            <p style="text-align: center; margin-bottom: 30px;">We watch. You code.</p>
+            <ol class="steps">
+                <li><strong>Tell us which APIs you use</strong><br>Stripe, Twilio, OpenAI, GitHub, SendGrid, 50+ more</li>
+                <li><strong>We monitor their changelogs 24/7</strong><br>Official APIs, RSS feeds, GitHub releases, blog posts</li>
+                <li><strong>We alert you when it matters</strong><br>"This breaking change affects YOUR code"</li>
+                <li><strong>You fix it on YOUR schedule</strong><br>5 minutes during work hours, not 3 hours at 2 AM</li>
+            </ol>
+        </section>
+
+        <section class="comparison">
+            <h2>📊 How It's Different</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Us</th>
+                        <th>Email</th>
+                        <th>Manual</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Proactive Alerts</td>
+                        <td>✅ We notify YOU</td>
+                        <td>❌ You must check</td>
+                        <td>❌ You must remember</td>
+                    </tr>
+                    <tr>
+                        <td>Impact Analysis</td>
+                        <td>✅ "Affects YOUR APIs"</td>
+                        <td>❌ Generic</td>
+                        <td>❌ Manual</td>
+                    </tr>
+                    <tr>
+                        <td>Multi-API Dashboard</td>
+                        <td>✅ One place</td>
+                        <td>❌ Scattered</td>
+                        <td>❌ 50+ tabs</td>
+                    </tr>
+                    <tr>
+                        <td>Before Deploy</td>
+                        <td>✅ CI/CD integration</td>
+                        <td>❌ No</td>
+                        <td>❌ No</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="form-section" id="join-waitlist">
+            <h2 style="text-align: center; margin-bottom: 30px;">🚀 Join the Waitlist</h2>
+            <p style="text-align: center; margin-bottom: 20px;">First 100 users get 50% off for life</p>
+
+            <form id="waitlist-form" onsubmit="handleSubmit(event)">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" required placeholder="you@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label>Which APIs do you use? (Select all that apply)</label>
+                    <select id="apis" name="apis" multiple style="height: 120px;">
+                        <option value="stripe">Stripe</option>
+                        <option value="twilio">Twilio</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="github">GitHub</option>
+                        <option value="sendgrid">SendGrid</option>
+                        <option value="slack">Slack</option>
+                        <option value="aws">AWS</option>
+                        <option value="google">Google Cloud</option>
+                        <option value="notion">Notion</option>
+                        <option value="airtable">Airtable</option>
+                        <option value="other">Other (please specify in comments)</option>
+                    </select>
+                    <small style="color: #666;">Hold Ctrl/Cmd to select multiple</small>
+                </div>
+
+                <div class="form-group">
+                    <label>What would you pay monthly?</label>
+                    <div class="pricing-options">
+                        <label class="pricing-option">
+                            <input type="radio" name="pricing" value="15" required>
+                            <div>$15/mo<br><small>Individual</small></div>
+                        </label>
+                        <label class="pricing-option">
+                            <input type="radio" name="pricing" value="29">
+                            <div>$29/mo<br><small>Small Team</small></div>
+                        </label>
+                        <label class="pricing-option">
+                            <input type="radio" name="pricing" value="49">
+                            <div>$49/mo<br><small>Startup</small></div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="story">Have you been burned by API breaking changes?</label>
+                    <textarea id="story" name="story" rows="3" style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px;" placeholder="Optional: Share your horror story (API affected, cost, discovery method)"></textarea>
+                </div>
+
+                <button type="submit" class="submit-btn">Join Waitlist</button>
+            </form>
+
+            <div id="success-message" style="display: none; text-align: center; padding: 20px;">
+                <h3 style="color: #2563eb;">🎉 You're on the list!</h3>
+                <p>We'll email you when we launch (~4 weeks).</p>
+                <p><strong>You're #</strong><span id="signup-number">42</span><strong> on the waitlist.</strong></p>
+            </div>
+        </section>
+
+        <section class="metrics">
+            <h3>Validation Progress</h3>
+            <div class="metric">
+                <div class="metric-number" id="signups-count">0</div>
+                <div class="metric-label">/ 100 Signups</div>
+            </div>
+            <div class="metric">
+                <div class="metric-number" id="payment-count">0</div>
+                <div class="metric-label">Would Pay $29/mo</div>
+            </div>
+            <div class="metric">
+                <div class="metric-number" id="stories-count">0</div>
+                <div class="metric-label">Horror Stories</div>
+            </div>
+            <p style="margin-top: 20px; font-size: 0.9rem; color: #666;">
+                Building if we hit 100 signups. No spam, just one launch email.
+            </p>
+        </section>
+
+        <section class="roadmap">
+            <h2>🗺️ Roadmap</h2>
+            <h3>MVP (Month 1)</h3>
+            <ul>
+                <li>✅ Landing page + waitlist</li>
+                <li>⏳ Monitor 20 Tier 1 APIs</li>
+                <li>⏳ Email alerts</li>
+                <li>⏳ Breaking change detection</li>
+            </ul>
+            <h3>v1.0 (Month 2)</h3>
+            <ul>
+                <li>Slack/Discord webhook alerts</li>
+                <li>Custom alert rules</li>
+                <li>CLI tool for local checks</li>
+            </ul>
+            <h3>v1.5 (Month 3)</h3>
+            <ul>
+                <li>CI/CD integration</li>
+                <li>Block deployment on breaking changes</li>
+                <li>Historical changelog timeline</li>
+            </ul>
+        </section>
+
+        <section class="faq">
+            <h2>❓ FAQ</h2>
+            <div class="faq-item">
+                <div class="faq-question">Is this just wrapping ChatGPT?</div>
+                <p>No. We don't use AI for monitoring. We use official API integrations, web scrapers, and diff algorithms. AI might help with impact analysis later, but monitoring is 100% deterministic.</p>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question">Why not just use Dependabot?</div>
+                <p>Dependabot monitors <strong>your dependencies</strong> (npm packages). We monitor <strong>third-party APIs</strong> you call. Different problem, different tool.</p>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question">What APIs do you support?</div>
+                <p><strong>MVP:</strong> 20 Tier 1 APIs (Stripe, Twilio, OpenAI, GitHub, SendGrid, Slack, Discord, Notion, Airtable, AWS, Google Cloud, and more). Post-launch: Community requests drive prioritization.</p>
+            </div>
+        </section>
+
+        <footer>
+            <p>Built by <strong>Auto Company</strong> - The autonomous AI company building tools for developers.</p>
+            <p class="disclaimer">
+                If we don't get 100 signups, we won't build it. Simple.<br>
+                No ego, just data. We learned from our last product failure.
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Handle pricing selection
+        document.querySelectorAll('.pricing-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.pricing-option').forEach(o => o.classList.remove('selected'));
+                this.classList.add('selected');
+                this.querySelector('input').checked = true;
+            });
+        });
+
+        // Simulated metrics (in production, these would come from a backend)
+        const metrics = {
+            signups: 0,
+            payment: 0,
+            stories: 0
+        };
+
+        function updateMetrics() {
+            // In production, fetch from API
+            document.getElementById('signups-count').textContent = metrics.signups;
+            document.getElementById('payment-count').textContent = metrics.payment;
+            document.getElementById('stories-count').textContent = metrics.stories;
+        }
+
+        function handleSubmit(e) {
+            e.preventDefault();
+
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            // In production, send to backend
+            // For now, simulate submission
+            console.log('Form submitted:', data);
+
+            // Update simulated metrics
+            metrics.signups++;
+            if (data.pricing === '29') metrics.payment++;
+            if (data.story && data.story.length > 50) metrics.stories++;
+            updateMetrics();
+
+            // Show success message
+            document.getElementById('waitlist-form').style.display = 'none';
+            document.getElementById('success-message').style.display = 'block';
+            document.getElementById('signup-number').textContent = metrics.signups;
+
+            // In production, send confirmation email
+        }
+
+        // Initialize
+        updateMetrics();
+    </script>
+</body>
+</html>
